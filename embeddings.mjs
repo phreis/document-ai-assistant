@@ -1,4 +1,4 @@
-const embeddingModel = 'embeddinggemma';
+export const embeddingModel = 'embeddinggemma';
 
 export async function embedTexts(texts) {
   if (texts.length === 0) {

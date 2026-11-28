@@ -1,11 +1,12 @@
 import { loadDocuments } from './documents.mjs';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
-import { createIndex, searchSemantic } from './semantic-search.mjs';
+import { searchSemantic } from './semantic-search.mjs';
+import { loadOrCreateIndex } from './index-cache.mjs';
 import { createChunks } from './chunks.mjs';
 
-const model = 'qwen3:1.7b';
-//const model = 'qwen3:4b';
+//const model = 'qwen3:1.7b';
+const model = 'qwen3:4b';
 const documentsUrl = new URL('./documents/', import.meta.url);
 
 const terminal = createInterface({ input: stdin, output: stdout });
@@ -18,9 +19,11 @@ try {
     documents.map((document) => document.name).join(', '),
   );
   const chunks = createChunks(documents);
-  console.log('Embeddings für die Dokumentabschnitte erstellen …');
 
-  const searchIndex = await createIndex(chunks);
+  //Liefert die Chunks mit den Embeddings zurück, die für die semantische Suche verwendet werden.
+  const searchIndex = await loadOrCreateIndex(chunks);
+
+  console.log(`${searchIndex.length} Abschnitte für die Suche vorbereitet.`);
   console.log('Stelle Fragen zum Dokument. Mit "exit" beenden.');
 
   while (true) {
