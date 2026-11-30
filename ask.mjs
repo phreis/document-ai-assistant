@@ -18,8 +18,16 @@ try {
     'Eingelesene Dateien:',
     documents.map((document) => document.name).join(', '),
   );
-  const chunks = createChunks(documents);
+  const chunks = createChunks(documents, {
+    maxChars: 800,
+    overlapChars: 120,
+  });
 
+  // Zeigt die Chunks an, die für die semantische Suche erstellt wurden.
+  for (const chunk of chunks) {
+    console.log(`\n[${chunk.id}] — ${chunk.text.length} Zeichen`);
+    console.log(chunk.text);
+  }
   //Liefert die Chunks mit den Embeddings zurück, die für die semantische Suche verwendet werden.
   const searchIndex = await loadOrCreateIndex(chunks);
 

@@ -1,44 +1,53 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { createChunks } from './chunks.mjs';
+import { extname } from 'node:path';
+import { readPdfText } from './pdf-reader.mjs';
 
 export async function loadDocuments(directoryUrl) {
   const entries = await readdir(directoryUrl, {
     withFileTypes: true,
   });
 
+  const supportedExtensions = new Set(['.txt', '.pdf']);
+
   const fileNames = entries
     .filter(
-      (entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.txt'),
+      (entry) =>
+        entry.isFile() &&
+        supportedExtensions.has(extname(entry.name).toLowerCase()),
     )
     .map((entry) => entry.name)
     .sort();
 
   if (fileNames.length === 0) {
-    throw new Error('Im Dokumentordner wurden keine Textdateien gefunden.');
+    throw new Error(
+      'Im Dokumentordner wurden keine TXT- oder PDF-Dateien gefunden.',
+    );
   }
 
   const documents = [];
 
   for (const fileName of fileNames) {
     const fileUrl = new URL(encodeURIComponent(fileName), directoryUrl);
-    const text = await readFile(fileUrl, 'utf8');
+    const extension = extname(fileName).toLowerCase();
+
+    console.log(`Lese Dokument: ${fileName}`);
+
+    let text;
+
+    if (extension === '.pdf') {
+      text = await readPdfText(fileUrl);
+    } else {
+      text = await readFile(fileUrl, 'utf8');
+    }
 
     documents.push({
       name: fileName,
       text,
     });
   }
-  const chunks = createChunks(documents);
 
-  console.log(`\n${chunks.length} Abschnitte erstellt:`);
-
-  for (const chunk of chunks) {
-    console.log(`\n[${chunk.id}]`);
-    console.log(chunk.text);
-  }
   return documents;
 }
-
 export function formatDocuments(documents) {
   return documents
     .map(
