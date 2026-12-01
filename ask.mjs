@@ -4,6 +4,10 @@ import { stdin, stdout } from 'node:process';
 import { searchSemantic } from './semantic-search.mjs';
 import { loadOrCreateIndex } from './index-cache.mjs';
 import { createChunks } from './chunks.mjs';
+import { prepareQdrantSearch } from './qdrant-search.mjs';
+
+const showContext = process.argv.includes('--show-context');
+const useQdrant = process.argv.includes('--qdrant');
 
 //const model = 'qwen3:1.7b';
 const model = 'qwen3:4b';
@@ -30,8 +34,14 @@ try {
   }
   //Liefert die Chunks mit den Embeddings zurück, die für die semantische Suche verwendet werden.
   const searchIndex = await loadOrCreateIndex(chunks);
+  const findChunks = useQdrant
+    ? await prepareQdrantSearch(searchIndex)
+    : (question) => searchSemantic(question, searchIndex);
 
-  console.log(`${searchIndex.length} Abschnitte für die Suche vorbereitet.`);
+  const searchBackend = useQdrant ? 'Qdrant' : 'Node.js';
+  console.log(
+    `${searchIndex.length} Abschnitte für die Suche in ${searchBackend} vorbereitet.`,
+  );
   console.log('Stelle Fragen zum Dokument. Mit "exit" beenden.');
 
   while (true) {
@@ -46,8 +56,7 @@ try {
       continue;
     }
 
-    console.log(`${searchIndex.length} Abschnitte für die Suche vorbereitet.`);
-    const selectedChunks = await searchSemantic(question, searchIndex);
+    const selectedChunks = await findChunks(question);
 
     if (selectedChunks.length === 0) {
       console.log('\nKeine Abschnitte für die Suche vorhanden.');
@@ -66,6 +75,13 @@ try {
           `DATEI: ${chunk.source}\nABSCHNITT: ${chunk.id}\n${chunk.text}`,
       )
       .join('\n\n');
+
+    if (showContext) {
+      console.log('\n--- Dokumentkontext für Ollama ---');
+      console.log(documentText);
+      console.log('--- Ende des Dokumentkontexts ---\n');
+    }
+
     // 2. Regeln sowie Dokument und Frage zusammenstellen.
     const messages = [
       {
@@ -111,7 +127,7 @@ ${question}
         stream: false,
         think: false,
       }),
-      signal: AbortSignal.timeout(180_000),
+      signal: AbortSignal.timeout(360_000),
     });
 
     if (!response.ok) {

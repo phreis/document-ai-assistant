@@ -1,0 +1,61 @@
+Qdrant Lernschritt 2 – Echte Dokumentabschnitte durchsuchen
+
+Starte den Assistenten mit laufendem Qdrant und Ollama so:
+
+    node ask.mjs --qdrant --show-context
+
+Was beim Start passiert
+
+1. Der Assistent liest die Dokumente ein und zerlegt ihre Texte in Abschnitte.
+   Jeder Abschnitt hat eine lesbare ID wie schulungsplanung.pdf#1, den
+   Dateinamen und seinen Text.
+
+2. Der Assistent lädt die Embeddings aus dem JSON-Cache, wenn er zum aktuellen
+   Dokumentstand passt. Sonst erzeugt Ollama mit dem Modell embeddinggemma
+   einen Vektor pro Abschnitt. Die Länge dieser Vektoren bestimmt die
+   Dimension der Qdrant-Collection. Im ersten Lernschritt war sie fest auf
+   2 gesetzt.
+
+3. Der Assistent speichert jeden Abschnitt als Punkt in Qdrant. Ein Punkt
+   enthält eine interne Qdrant-ID, den Vektor für die Ähnlichkeitssuche und
+   den Payload mit Abschnitts-ID, Dateiname, Text und einer Kennung für den
+   Dokumentstand. Der Upsert aktualisiert beim Neustart mit demselben
+   Dokumentstand dieselben Punkte. Bei Änderungen bleiben ältere Punkte
+   gespeichert. Ein Filter begrenzt die Suche auf den aktuellen Stand.
+
+Was bei einer Frage passiert
+
+1. Ollama erzeugt mit demselben Modell einen Vektor für die Frage. So liegen
+   Frage und Dokumentabschnitte im selben Vektorraum.
+
+2. Qdrant vergleicht die Vektoren per Kosinusähnlichkeit. Dabei zählt der
+   Winkel zwischen ihren Richtungen. Qdrant liefert bis zu drei Treffer
+   samt Score und Payload.
+
+3. Der Assistent übergibt die Texte der gefundenen Abschnitte zusammen mit
+   der Frage an das Chatmodell. --show-context zeigt, welche Abschnitte
+   dabei als Kontext dienen.
+
+Was der Test gezeigt hat
+
+Auf die Frage „Wann findet die Anwenderschulung statt?“ lag
+schulungsplanung.pdf#1 mit einem Score von 0.529 auf Platz eins unter
+13 Abschnitten. Ollama nannte den 15. September 2027 und die richtige
+Quelldatei. Die Antwort enthielt außerdem englischen Zwischentext und
+dauerte rund 128 Sekunden.
+
+Die beiden weiteren Treffer handelten vom Integrationstest. Da die Suche
+bis zu drei Treffer ohne Mindestscore anfordert, gelangen auch schwächere
+Treffer in den Kontext. Der Score 0.529 misst die Ähnlichkeit der Vektoren.
+Aus ihm lässt sich keine Wahrscheinlichkeit für eine richtige Antwort
+ablesen.
+
+Die beiden Suchwege vergleichen
+
+    node ask.mjs --qdrant --show-context
+    node ask.mjs --show-context
+
+Stelle in beiden Varianten dieselbe Frage und vergleiche die Reihenfolge der
+Treffer und den ausgegebenen Kontext. Mit --qdrant übernimmt Qdrant die
+Ähnlichkeitssuche. Ohne die Option berechnet Node.js die Ähnlichkeit aus den
+gecachten Vektoren. Die Qdrant-Implementierung steht in qdrant-search.mjs.

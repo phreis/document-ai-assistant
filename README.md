@@ -40,6 +40,48 @@ erneut, solange Abschnitte, Embedding-Modell und Cache-Version übereinstimmen.
 Bei Änderungen baut er den Index neu auf. Git ignoriert `documents/` und
 `.cache/`.
 
+## Qdrant Lernschritt 1
+
+Starte Qdrant in einem eigenen Terminal mit laufendem Docker:
+
+```sh
+docker run --rm --name document-ai-qdrant -p 127.0.0.1:6333:6333 qdrant/qdrant
+```
+
+Führe dann im Projektordner `node qdrant-demo.mjs` aus. Das Skript legt eine
+Collection für zweidimensionale Vektoren an. Jeder gespeicherte Punkt hat eine
+ID, einen Vektor und einen Text im Payload. Beim erneuten Start ersetzt der
+Upsert die Punkte mit denselben IDs. Der Demo-Container speichert die
+Collection für die Dauer seiner Laufzeit.
+
+Für den Suchvektor `[1, 0]` erwarten wir die Scores `1.000`, `0.707` und
+`0.000`. Die Kosinusähnlichkeit bewertet den Winkel zwischen den Vektoren.
+Experimentiere mit `query: [0, 1]` und überlege vor dem Ausführen, welcher
+Abschnitt jetzt oben stehen sollte.
+
+## Qdrant Lernschritt 2
+
+Starte den Assistenten mit laufendem Qdrant und Ollama so:
+
+```sh
+node ask.mjs --qdrant --show-context
+```
+
+Der Assistent lädt die Dokument-Embeddings aus dem JSON-Cache oder erzeugt sie
+mit Ollama. In Qdrant speichert er pro Abschnitt den Vektor und als Payload
+die Abschnitts-ID, den Dateinamen und den Text. Die Collection verwendet die
+Vektordimension des Embedding-Modells und Kosinusähnlichkeit.
+
+Für jede Frage erzeugt Ollama einen Vektor mit demselben Modell. Qdrant liefert
+bis zu drei ähnliche Abschnitte samt Score und Payload. Mit `--show-context`
+siehst du den Text, den der Assistent anschließend an das Chatmodell übergibt.
+Für einen Vergleich kannst du dieselbe Frage ohne `--qdrant` stellen. Dann
+berechnet Node.js die Ähnlichkeit aus den gecachten Vektoren.
+
+Beim Start mit `--qdrant` schreibt der Assistent die Punkte per Upsert. Die IDs
+bleiben für denselben Dokumentstand gleich. Bei Änderungen bleiben ältere
+Punkte gespeichert. Ein Filter schließt sie aus der aktuellen Suche aus.
+
 ## Tests
 
 `node test-chunks.mjs` prüft Abschnittslänge, Überlappung und ungültige
