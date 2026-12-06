@@ -4,6 +4,7 @@ services:
     ports:
       - "127.0.0.1:6333:6333"
     volumes:
+      # Keep Qdrant data across container recreation. `docker compose down -v` removes the volume.
       - qdrant_data:/qdrant/storage
 
 volumes:

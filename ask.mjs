@@ -34,6 +34,8 @@ try {
   }
   //Liefert die Chunks mit den Embeddings zurück, die für die semantische Suche verwendet werden.
   const searchIndex = await loadOrCreateIndex(chunks);
+
+  // Wählt die Suchmethode basierend auf dem Flag useQdrant aus.
   const findChunks = useQdrant
     ? await prepareQdrantSearch(searchIndex)
     : (question) => searchSemantic(question, searchIndex);
